@@ -22,3 +22,14 @@ portfolio.json
 .idea/
 .DS_Store
 Thumbs.db
+
+# Node / front-end
+node_modules/
+dist/
+coverage/
+*.log
+.vite/
+
+# Vitest / Playwright
+test-results/
+playwright-report/

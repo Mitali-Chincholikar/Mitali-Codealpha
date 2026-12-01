@@ -40,3 +40,32 @@ jobs:
           python "Task 2 - Stock Portfolio Tracker/main.py" --help
           python "Task 3 - Task Automation with Python Scripts/main.py" --help
           python "Task 4 - Basic Chatbot/main.py" --help
+
+  app-development:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: "App Development/app"
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: "App Development/app/package-lock.json"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run the test suite
+        run: npm test
+
+      - name: Build the production bundle
+        run: npm run build

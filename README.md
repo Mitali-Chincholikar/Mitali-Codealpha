@@ -2,7 +2,10 @@
 
 Every CodeAlpha task PDF in this repository — one folder per domain, one sub-folder per task, each with a `README.md`.
 
-**Status:** the Python Programming domain is complete — all four tasks implemented, documented and covered by **232 passing tests**. → [`Python Programming/`](Python%20Programming/README.md)
+**Status:** two domains are complete — all tasks implemented, documented and covered by tests:
+
+- [`Python Programming/`](Python%20Programming/README.md) — 4 tasks, **234 passing tests**
+- [`App Development/`](App%20Development/README.md) — 4 tasks, one installable web app, **154 passing tests**
 
 CodeAlpha requires completing **any 2–3 of the 4 tasks** (some domains have 5) in your domain.
 
