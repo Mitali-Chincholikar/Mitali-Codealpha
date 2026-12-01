@@ -12,7 +12,8 @@ are complete here.
 | 3 | [Task Automation](Task%203%20-%20Task%20Automation%20with%20Python%20Scripts/README.md) | `Task 3 - .../main.py` | 54 | Done |
 | 4 | [Basic Chatbot](Task%204%20-%20Basic%20Chatbot/README.md) | `Task 4 - Basic Chatbot/main.py` | 64 | Done |
 
-**232 tests, all passing.**
+**232 tests, all passing.** Why they exist, what they cover and what they
+don't: [`TESTING.md`](TESTING.md). CI runs them on every push (`.github/workflows/tests.yml`).
 
 ## How this is organised
 
@@ -86,6 +87,9 @@ pip install -r requirements-dev.txt
 python3 -m pytest              # 232 passed
 python3 -m pytest tests/test_portfolio.py -v
 ```
+
+See [`TESTING.md`](TESTING.md) for what each file covers, the bugs the suite
+caught, and the deliberate-bug experiments that prove it can fail.
 
 ## APIs used (all free, none need a payment method)
 
