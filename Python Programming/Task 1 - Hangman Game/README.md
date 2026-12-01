@@ -15,78 +15,105 @@ Part of the CodeAlpha Python Programming internship.
 
 ## What I built
 
-One file, `hangman.py`. The game picks a word at random from a list of five,
-shows it as dashes, and you guess one letter at a time. Every wrong guess adds
-another part to the stick figure. Six wrong guesses and the round is over.
+A full console game — still no graphics, as required — with the game rules
+completely separated from the terminal code so they can be tested on their own.
 
-A few small things I added after getting the basic version working:
+What's in it beyond the minimum:
 
-- It doesn't punish you for a typo. If you type `zz` or `4` instead of a
-  letter, it asks again without taking a life off. That felt like the fair
-  thing to do.
-- Guessing the same letter twice is ignored instead of counted wrong.
-- You can play as many rounds as you like, and it keeps score until you quit.
+- **24 words** in three difficulty levels, each with a category and a hint
+- **Hints that cost a life.** Typing `hint` reveals a clue and takes one of
+  your six lives with it, so using one is a real decision
+- **Hints come from a free dictionary API** (dictionaryapi.dev, no key, no
+  signup). If the network is down you still get the bundled offline hint, so
+  the game never stalls waiting on an API
+- **Persistent record** — games, wins, streak, best streak and a per-difficulty
+  breakdown, saved to JSON with an atomic write so a crash can't corrupt it
+- **Forgiving input** — typos, repeated letters and stray spaces don't cost
+  lives, and `Ctrl+C`/end-of-input exits cleanly instead of throwing a traceback
+
+## Files and what each one does
+
+| File | Responsibility |
+| --- | --- |
+| `main.py` | Launcher so you can run it from this folder |
+| `codealpha/hangman/engine.py` | The rules. No `input()`, no `print()` — pure, testable logic |
+| `codealpha/hangman/words.py` | The word bank and difficulty filtering |
+| `codealpha/hangman/art.py` | The gallows drawings, mapped from wrong-guess count |
+| `codealpha/hangman/hints.py` | Dictionary API client with a disk cache and offline fallback |
+| `codealpha/hangman/stats.py` | Score persistence (atomic JSON writes) |
+| `codealpha/hangman/cli.py` | The round loop, prompts and rendering |
 
 ## How to run it
 
-```
+```bash
 cd "Python Programming/Task 1 - Hangman Game"
-python3 hangman.py
+python3 main.py                      # play
+python3 main.py --difficulty hard    # easy | medium | hard | mixed
+python3 main.py --stats              # see your record
+python3 main.py --offline            # never call the API
+python3 main.py --reset-stats        # wipe the record
 ```
 
-No extra packages, just the standard library.
+No installation needed; the standard library is enough.
 
 ## What it looks like
 
 ```
-========================================
- HANGMAN
-========================================
++-------+
+|       |
+|   O   |
+|  /|\  |
+|       |
+|       |
+===========
 
-I picked a word. 6 letters, 6 wrong guesses allowed.
+Word           Lives  Category     Misses
+-------------  -----  -----------  ------
+p y t h o _    3/6    programming  a b z
 
-       -----
-       |   |
-       O   |
-      /|\  |
-           |
-           |
-    =========
-
-Word:  p y t h o _ _ ...
-Letters used:  a e h o p t y
-Guess a letter: n
-
-You got it! The word was 'python'.
-
-Play again? (y/n): n
-
-You won 1 out of 1 round. Thanks for playing!
+Guess a letter (or 'hint' / 'quit'): n
+OK  'n' is in the word.
 ```
 
-## How it works
+## Decisions worth explaining
 
-The whole game is one loop. On each turn it prints the current drawing, shows
-the letters found so far, checks whether the word is finished, then reads a
-guess and updates things. The `while wrong < MAX_WRONG` condition is what ends
-the round.
+**The rules are a separate module.** The first version checked guesses inside
+the `while` loop in `main()`. That made testing impossible without feeding a
+fake stdin, so the loop got replaced with `HangmanGame.guess()`, which takes a
+character and returns a result object. The CLI is now a thin shell around it —
+which is why 59 tests can run in a fraction of a second with no input mocking.
 
-Showing the word happens in `show_word()`, which goes through each letter and
-keeps it if it's in the guessed set, otherwise prints a dash:
+**A hint costs a life.** The PDF didn't ask for hints. Giving them away free
+would make the game trivial, so they're a trade-off instead: one life for one
+clue. The engine records the penalty with a `~` marker so it can never be
+confused with a guessed letter.
 
-```python
-shown = " ".join(letter if letter in guessed else "_" for letter in word)
+**The API can't break the game.** `DefinitionClient.lookup()` catches network,
+HTTP, parsing and unexpected errors and returns `None` — the caller falls back
+to the hint bundled with the word. A failed request is invisible to the player.
+
+**Atomic stats writes.** `save()` writes to a temporary file, flushes, then
+`os.replace()`s it over the real one. Killing the game mid-write leaves the old
+file intact rather than a truncated one.
+
+## Tests
+
+59 tests in `tests/test_hangman_engine.py` and `tests/test_hangman_support.py`:
+
+```bash
+cd "Python Programming"
+python3 -m pytest tests/test_hangman_engine.py tests/test_hangman_support.py -v
 ```
 
-I used a `set` for the guessed letters because it automatically stops
-duplicates and `in` checks are quick.
+They cover every rule (win, loss, win on the last life, repeated guesses,
+invalid input, non-letter characters inside a word), the hint penalty, the
+stats round-trip including corrupt and missing files, the gallows mapping, and
+the API client with a stubbed opener — success, cache hit, network failure,
+missing word and over-long definitions.
 
-## What I learned
+## Known limitations
 
-- Checking `set(word) <= guessed` is a neat way to ask "have they found every
-  letter yet" without writing a loop.
-- Validating input early saves a lot of confusing behaviour later. My first
-  version counted a mistyped guess as a wrong answer, which made the game feel
-  unfair to play.
-- The stick figure is just a list of strings and an index, `STAGES[wrong]`.
-  Something that looks complicated on screen can be very little code.
+- Hints need `api.dictionaryapi.dev` to be reachable; offline you get the
+  bundled hints, which are shorter.
+- The word list is in code by design. Loading words from a file would be a
+  two-line change, but the brief specifically said no files.

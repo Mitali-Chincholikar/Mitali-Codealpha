@@ -15,76 +15,105 @@ Part of the CodeAlpha Python Programming internship.
 
 ## What I built
 
-`stock_tracker.py`. You type a stock name and how many shares you bought, and
-press Enter when you're done. It prints a small table of your holdings with the
-value of each one, gives you the total, and saves the result.
+The hardcoded dictionary is still there and still the default in offline mode —
+but the tracker now also knows how to get real prices, and it handles the thing
+that usually breaks homemade portfolio scripts: **mixing currencies**.
 
-I did the optional part too, so it writes two files:
+A portfolio with AAPL in dollars and INFY in rupees is normal for an Indian
+investor. Adding those numbers together without converting them is just wrong,
+so every holding is converted into one display currency before it's totalled.
 
-- `portfolio.txt` — a readable summary with the date on it
-- `portfolio.csv` — the same numbers in a format Excel can open
+Features beyond the minimum:
 
-The prices are a hardcoded dictionary because the task said no live API. I used
-a few well-known tickers plus INFY, and the numbers are rough.
+- **Live prices, no API key.** Quotes come from stooq.com; the built-in table
+  is the fallback when the network or the symbol isn't available
+- **Live FX conversion** via Frankfurter (also key-free), with offline rates as
+  a fallback, so the total is always in one currency
+- **Exact money maths** with `Decimal`, not floats — `0.1 + 0.2` will never
+  make a total wrong by a paisa
+- **Indian number grouping** — ₹1,23,45,678.90, not ₹12,345,678.90
+- **Three export formats** chosen by extension: `.txt`, `.csv`, `.json`
+- **Honest totals** — a holding with no price is shown as `n/a` and excluded
+  from the total, not silently counted as zero
+- **A price cache** with a TTL, so running it three times doesn't mean three
+  rounds of API calls
 
-```python
-STOCK_PRICES = {
-    "AAPL": 180,
-    "TSLA": 250,
-    "GOOG": 140,
-    "MSFT": 330,
-    "AMZN": 130,
-    "INFY": 1550,
-}
-```
+## Files and what each one does
+
+| File | Responsibility |
+| --- | --- |
+| `main.py` | Launcher for this folder |
+| `codealpha/portfolio/money.py` | `Decimal` handling, rounding, currency formatting |
+| `codealpha/portfolio/models.py` | `Holding`, `ValuationRow`, `Valuation` |
+| `codealpha/portfolio/prices.py` | Offline / Stooq / cached / fallback providers, plus FX |
+| `codealpha/portfolio/service.py` | `Portfolio`: add, reduce, remove, valuate |
+| `codealpha/portfolio/reporting.py` | Table rows and `.txt` / `.csv` / `.json` writers |
+| `codealpha/portfolio/cli.py` | Argument parsing, prompts, output |
 
 ## How to run it
 
-```
+```bash
 cd "Python Programming/Task 2 - Stock Portfolio Tracker"
-python3 stock_tracker.py
+
+python3 main.py                                   # interactive, live prices
+python3 main.py --offline --demo                  # no network, sample data
+python3 main.py --list                            # symbols with built-in prices
+python3 main.py --add "AAPL 10" --add "INFY 20" --export holdings.csv
+python3 main.py --currency USD --export report.json
 ```
 
 ## What it looks like
 
 ```
-STOCK         PRICE   SHARES          VALUE
-----------------------------------------------------
-AAPL           $180       12         $2,160
-TSLA           $250        5         $1,250
-----------------------------------------------------
-TOTAL                     17         $3,410
-----------------------------------------------------
+Your portfolio
+Symbol  Qty  Price      Value (INR)   Source
+------  ---  ---------  ------------  -------
+AAPL    10   $180.00    ₹1,58,400.00  offline
+INFY    20   ₹1,550.00  ₹31,000.00    offline
+TSLA    5    $250.00    ₹1,10,000.00  offline
 
-Total investment value: $3,410
-
-Saved both portfolio.txt and portfolio.csv in this folder.
+Total investment value: ₹2,99,400.00
+OK  Saved to holdings.csv
 ```
 
-## How it works
+## Decisions worth explaining
 
-Holdings live in a normal dictionary, `{ticker: quantity}`. Everything is
-separated into small functions — `collect_holdings()`, `show_summary()`,
-`save_to_file()` — so `main()` just calls them in order. That made the file
-much easier to fix when I was testing it.
+**Why `Decimal`.** Floats can't represent 0.10 exactly. Multiply a few of those
+by share counts and the total stops matching what the user can verify with a
+calculator — which looks like a bug even when the code "works". Every amount is
+a `Decimal` and only gets quantised for display.
 
-The total is just `price * quantity` added up per stock. For tidy output I used
-old-style `%` formatting with fixed widths, and `format(value, ",d")` to put
-commas in the big numbers.
+**Why the provider interface.** `offline`, `stooq`, `cached` and `fallback` all
+expose `get(symbol) -> Quote | None`. Swapping a data source is one line in the
+CLI, and the valuation code never learns where a price came from. Adding a
+paid provider later would mean one new class, nothing else.
 
-## Things it handles
+**Why unpriced holdings aren't zero.** A missing price counted as 0 quietly
+understates the portfolio. Those rows are marked `n/a`, listed separately, and
+left out of the total, and the CLI says so explicitly.
 
-- A ticker that isn't in the dictionary — it shows the list again instead of
-  crashing with a `KeyError`.
-- Text where a number should be, and quantities of zero or below.
-- Entering the same stock twice — the shares are added together instead of the
-  second entry overwriting the first.
+**Why the CSV has both price currency and value currency.** A mixed-currency
+row is meaningless otherwise — the exported file has to be auditable.
 
-## What I learned
+## Tests
 
-- `int()` on user input is not safe on its own. It needs a `try`/`except
-  ValueError` around it, which is why `ask_quantity()` exists.
-- Writing to a CSV file needs `newline=""` when you open it on Windows,
-  otherwise you get blank lines between rows.
-- Aligning columns with `%` formatting is fiddly but worth it — the plain
-  comma-separated printout was hard to read.
+55 tests in `tests/test_portfolio.py`:
+
+```bash
+cd "Python Programming"
+python3 -m pytest tests/test_portfolio.py -v
+```
+
+They cover money formatting (including lakh grouping, rounding half-up and
+negatives), valuation maths, currency conversion, unpriced handling, Stooq CSV
+parsing (valid rows, `N/D`, empty, garbage), cache hits and expiry, FX live and
+fallback paths, all three export formats, input parsing, and the CLI end to end.
+
+## Known limitations
+
+- Stooq is free and keyless, which means it's unofficial — if it changes shape,
+  `parse_close()` returns `None` and the tracker falls back to the offline
+  table rather than producing a wrong number.
+- Prices are last-traded, not real-time ticks.
+- Quantities are accepted as decimals but the tracker doesn't model fractional
+  share rules, which differ by broker.

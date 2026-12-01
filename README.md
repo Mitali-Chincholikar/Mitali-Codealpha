@@ -1,6 +1,8 @@
 # CodeAlpha Internship Tasks
 
-Scaffold of every CodeAlpha task PDF in this repository — one folder per domain, one sub-folder per task, each with a `README.md` describing the task.
+Every CodeAlpha task PDF in this repository — one folder per domain, one sub-folder per task, each with a `README.md`.
+
+**Status:** the Python Programming domain is complete — all four tasks implemented, documented and covered by **232 passing tests**. → [`Python Programming/`](Python%20Programming/README.md)
 
 CodeAlpha requires completing **any 2–3 of the 4 tasks** (some domains have 5) in your domain.
 
@@ -35,7 +37,7 @@ CodeAlpha requires completing **any 2–3 of the 4 tasks** (some domains have 5)
 | [Mechanical Design & Simulation](Mechanical%20Design%20%26%20Simulation/README.md) | 4 | `Mechanical Design & Simulation Tasks & Instructions — CodeAlpha M1.pdf` |
 | [Pharmaceutical Research](Pharmaceutical%20Research/README.md) | 4 | `Pharmaceutical Research Tasks & Instructions — CodeAlpha M1.pdf` |
 | [Power BI](Power%20BI/README.md) | 4 | `Power BI Tasks & Instructions — CodeAlpha M1.pdf` |
-| [Python Programming](Python%20Programming/README.md) | 4 | `Python Programming Tasks & Instructions — CodeAlpha M1.pdf` |
+| **[Python Programming](Python%20Programming/README.md)** | 4 | **all four tasks complete — 232 tests passing** |
 | [Robotics & Automation](Robotics%20%26%20Automation/README.md) | 4 | `Robotics & Automation Tasks & Instructions — CodeAlpha M1.pdf` |
 | [Stock Market & Trading Basics](Stock%20Market%20%26%20Trading%20Basics/README.md) | 4 | `Stock Market & Trading Basics Tasks & Instructions — CodeAlpha M1.pdf` |
 | [UI-UX Design](UI-UX%20Design/README.md) | 4 | `UI_UX Design Tasks & Instructions — CodeAlpha M1.pdf` |

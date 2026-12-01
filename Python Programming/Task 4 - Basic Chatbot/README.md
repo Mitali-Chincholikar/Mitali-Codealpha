@@ -14,97 +14,127 @@ Part of the CodeAlpha Python Programming internship.
 
 ## What I built
 
-`chatbot.py`. It asks your name first, then keeps replying until you say bye.
-Everything is if-elif — there's no model and no dataset, which is exactly what
-"rule-based" means here.
+The rules are still if-elif and still data-driven — no model is required for
+anything to work — but the matching is layered so it doesn't fall over the
+moment someone types something unexpected.
 
-What it can currently answer:
+Four matching passes, cheapest first:
 
-| You say | It replies |
+1. **Arithmetic** — `what is 12 * (3 + 4)` → `12 * (3 + 4) = 84`
+2. **Exact phrase** — `how are you`
+3. **Containment** — `hi there, how are you doing today?`
+4. **Fuzzy** — `helo`, `hiii`, `how r u` (cutoff 0.80)
+5. Anything left over gets a fallback, or is handed to Gemini if a key is set
+
+Beyond the minimum:
+
+- **Learns your name** from "my name is…", "call me…", "I'm…" — and knows
+  "I'm fine" is a mood, not a name
+- **Won't repeat itself** — asking for two jokes gives two different jokes
+- **Safe arithmetic** — parsed with `ast`, only numbers and `+ - * / % **`,
+  with an exponent cap and a division-by-zero guard. `eval()` would have been
+  one line and a security hole
+- **Optional Gemini fallback** on the free tier (key from `.env`, never
+  committed). Rules answer first; the model only sees what the rules missed
+- **`--explain`** prints the matched intent, confidence and source, which makes
+  the matching behaviour visible instead of magic
+- **`--log`** saves the conversation as JSON, and `Ctrl+D`/end-of-input exits
+  cleanly
+
+## Files and what each one does
+
+| File | Responsibility |
 | --- | --- |
-| hello / hi / hey | a random greeting |
-| good morning / afternoon / evening | a greeting that matches the actual time |
-| how are you | "I'm fine, thanks! How about you?" |
-| i am fine / good / great | asks what you'd like to talk about |
-| i'm sad / tired / bad | something sympathetic |
-| what is your name / who are you | explains what it is |
-| help / what can you do | lists what it understands |
-| time / date | the real current time or date |
-| thank you | "You're welcome!" |
-| tell me a joke | one of two programming jokes |
-| bye / goodbye / exit | says goodbye and stops |
-
-Anything else gets a "sorry, I didn't understand that" reply rather than an
-error.
+| `main.py` | Launcher for this folder |
+| `codealpha/chatbot/intents.py` | The rules as data: patterns, replies, priorities |
+| `codealpha/chatbot/engine.py` | Normalising, matching, choosing a reply |
+| `codealpha/chatbot/arithmetic.py` | Safe expression evaluation |
+| `codealpha/chatbot/memory.py` | Name capture, turns, avoiding repeats, transcript |
+| `codealpha/chatbot/llm.py` | Gemini client — optional, fails silently to rules |
+| `codealpha/chatbot/cli.py` | The conversation loop |
 
 ## How to run it
 
-```
+```bash
 cd "Python Programming/Task 4 - Basic Chatbot"
-python3 chatbot.py
+
+python3 main.py                     # rules only unless a key is configured
+python3 main.py --explain           # show intent + confidence
+python3 main.py --name Mitali
+python3 main.py --no-llm            # guaranteed no network calls
+python3 main.py --log chat.json     # save the transcript
 ```
+
+### Enabling the Gemini fallback (optional)
+
+```bash
+cp ../.env.example ../.env       # then paste your key after GEMINI_API_KEY=
+```
+
+Free tier, no card required: <https://aistudio.google.com/apikey>. Without the
+key the chatbot is fully functional on rules alone — the key only adds answers
+to questions the rules don't cover.
 
 ## What it looks like
 
 ```
-==================================================
- BASIC CHATBOT
-==================================================
-Type 'bye' whenever you want to stop.
+You: helo
+OK  Hi! How can I help you today?
+      [intent=greeting confidence=0.89 source=rule]
 
-Before we start, what's your name? Mitali
+You: what is 12 * (3 + 4)
+OK  12 * (3 + 4) = 84
+      [intent=arithmetic confidence=1.00 source=arithmetic]
 
-Good morning! Nice to meet you, Mitali! How can I help?
-
-You: hello
-Bot: Hi! How can I help you today?
-
-You: how are you?
-Bot: Doing well, thank you for asking. And you?
-
-You: what is your name
-Bot: I'm a small rule-based chatbot, built for CodeAlpha Task 4.
-
-You: what is the time
-Bot: It's 08:35 AM right now.
-
-You: bye
-Bot: Goodbye! It was nice talking to you.
+You: ok thanks, bye
+OK  Bye! Take care.
+      [intent=goodbye confidence=0.90 source=rule]
 ```
 
-## How it works
+## Decisions worth explaining
 
-All the thinking happens in `get_reply()`, which returns two things: the reply
-text and whether the conversation should end. `main()` only handles the
-input/output loop, which made it easy to test the replies on their own.
+**Rules as data, not a wall of if-elif.** The PDF suggests if-elif. A 300-line
+chain is where that normally ends up, and you can't test, inspect or extend it
+without reading everything. Each intent is a `@dataclass` with patterns,
+responses and a priority, so adding a topic is one entry and the matcher stays
+the same size.
 
-Before matching anything, the input is lowercased and the punctuation is
-stripped out:
+**Priorities solve a real conflict.** "ok thanks, bye" matches both `thanks`
+and `goodbye`. Goodbye is priority 20, so it wins and the conversation actually
+ends. Without priorities, a reply to "thanks" would loop forever.
 
-```python
-for ch in "!?.,;:":
-    text = text.replace(ch, "")
+**Word boundaries for short patterns.** `bye` is three letters; a naive
+substring test either skips it (my first bug — "ok thanks, bye" answered as
+"thanks") or matches it inside "nearby". Short patterns are matched as whole
+words instead.
 
-text = " ".join(text.split())
+**No `eval()`.** `eval("__import__('os').system('rm -rf /')")` is a valid
+expression. The `ast` walker only accepts numeric constants and arithmetic
+operators, so a hostile message gets "I can't work that one out" instead.
+
+**The LLM is a fallback, not the product.** The chatbot must work with no key,
+no internet and no quota — that's the point of "rule-based". Gemini is only
+consulted when the rules have nothing to say, and any failure returns `None`
+silently.
+
+## Tests
+
+64 tests in `tests/test_chatbot.py`:
+
+```bash
+cd "Python Programming"
+python3 -m pytest tests/test_chatbot.py -v
 ```
 
-That way `Hello!`, `hello` and `hello   ` all reach the same branch, and I don't
-need a separate rule for each one. The second line also squeezes repeated
-spaces down to one.
+They cover normalisation, exact/containment/fuzzy matching, priority conflicts,
+name capture and mood rejection, arithmetic (including rejected imports,
+division by zero, huge exponents and float-noise formatting), memory and
+transcripts, the LLM client against a stubbed transport (success, HTTP 429,
+malformed payload, missing key), and the CLI with scripted input.
 
-For greetings and fallbacks I used `random.choice()` from a short list, so it
-doesn't say the identical sentence every single time.
+## Known limitations
 
-## What I learned
-
-- Order matters. I put the goodbye check at the top because "bye" is a short
-  word that could accidentally match a looser rule further down.
-- `text in ("bye", "goodbye")` and `"how are you" in text` are different tests.
-  The first is "is the message exactly this", the second is "does the message
-  contain this". Mixing them up was my first bug — "hello there" wasn't being
-  caught.
-- Catching `EOFError` and `KeyboardInterrupt` means Ctrl+C exits politely
-  instead of showing a traceback, which looks a lot more finished.
-- A lookup dictionary of keywords would have been shorter, but the task asked
-  for if-elif and honestly the chain is easier to read while you're adding
-  rules one at a time.
+- Fuzzy matching uses `difflib`, not embeddings. It handles typos well and
+  paraphrases not at all — that's what the Gemini fallback is for.
+- The rule set is English only.
+- Conversation memory lasts for the session; only `--log` writes it to disk.

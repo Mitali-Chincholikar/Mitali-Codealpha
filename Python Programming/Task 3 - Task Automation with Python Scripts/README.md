@@ -15,102 +15,122 @@ Part of the CodeAlpha Python Programming internship.
 
 ## What I built
 
-The PDF said pick one, but all three were short once I got going, so I wrote
-all three. Each script works on its own.
+All three ideas, behind one command with subcommands — and each one takes the
+part that normally bites people seriously.
 
-| Script | What it does |
+| Subcommand | What it does | The part that actually matters |
+| --- | --- | --- |
+| `jpgs <folder>` | Moves `.jpg`/`.jpeg` into a new folder | Never overwrites a file, `--dry-run` first, safe to run twice |
+| `emails <file>` | Extracts addresses into `emails_found.txt` or `.json` | Rejects lookalikes, survives odd encodings |
+| `titles <url…>` | Saves page `<title>`s | Retries with backoff, honours robots.txt, caches results |
+
+Details worth knowing:
+
+- **`--dry-run` for the file mover.** It prints the exact plan (`holiday.jpg` →
+  `holiday_1.jpg`) before touching anything. Moving files is destructive; being
+  able to see the plan first is the difference between a tool you trust and one
+  you don't.
+- **Collisions are resolved twice over** — against files already on disk *and*
+  against other files in the same run. Two `photo.jpg` files from different
+  folders can't end up fighting over one destination.
+- **Idempotent.** The destination folder is excluded from the scan, so running
+  the same command again finds nothing and does nothing.
+- **The email regex is conservative on purpose.** It won't report
+  `logo@2x.png` as an address, it won't match across `..`, and it enforces the
+  RFC length limits. Fewer false positives beats a bigger hit count.
+- **The scraper behaves itself.** It retries 5xx and network errors with
+  exponential backoff, does *not* retry a 404, refuses URLs blocked by
+  `robots.txt`, sends a real User-Agent, caps download size at 2 MB, and caches
+  titles for a day.
+
+## Files and what each one does
+
+| File | Responsibility |
 | --- | --- |
-| `move_jpgs.py` | Finds every `.jpg` / `.jpeg` in a folder and moves them into a `jpgs_only` subfolder |
-| `extract_emails.py` | Reads a text file, pulls out all email addresses, removes duplicates, saves them one per line |
-| `scrape_title.py` | Downloads a webpage and saves its `<title>` to `page_titles.txt` |
+| `main.py` | Launcher for this folder |
+| `codealpha/automation/fileops.py` | Finding images, planning moves, collision handling |
+| `codealpha/automation/emails.py` | Regex extraction, encoding detection, writing results |
+| `codealpha/automation/web.py` | HTML title parsing, retrying fetcher, robots.txt, cache |
+| `codealpha/automation/cli.py` | Subcommands and output |
+| `sample_data/sample_notes.txt` | Made-up contact list so the email task has something to chew on |
 
-There's also a `sample_data/sample_notes.txt` I made up so the email script
-has something to work on straight away.
+## How to run it
 
-## How to run them
-
-```
+```bash
 cd "Python Programming/Task 3 - Task Automation with Python Scripts"
 
-python3 move_jpgs.py                  # or: python3 move_jpgs.py path/to/folder
-python3 extract_emails.py             # or: python3 extract_emails.py some.txt
-python3 scrape_title.py               # or: python3 scrape_title.py https://example.com
+python3 main.py jpgs ~/Downloads --dry-run     # see the plan
+python3 main.py jpgs ~/Downloads               # do it
+python3 main.py jpgs ~/Pictures --recursive
+
+python3 main.py emails sample_data/sample_notes.txt
+python3 main.py emails contacts.txt --json
+
+python3 main.py titles https://example.com
+python3 main.py titles https://a.com https://b.com -o titles.json --json
 ```
-
-If you just press Enter at the prompt, each script falls back to a sensible
-default, so none of them need arguments.
-
-### One note about `requests`
-
-The PDF lists `requests` under key concepts, but it isn't in the standard
-library and I didn't want the script to fail with an `ImportError` on a machine
-where it isn't installed. So `scrape_title.py` uses `urllib.request` instead —
-same job, and nothing to install. If you'd rather use `requests`, the change is
-just the two lines that open the page.
 
 ## What it looks like
 
 ```
-$ python3 extract_emails.py sample_data/sample_notes.txt
-Found 8 unique emails:
-  accounts@codealpha.tech
-  info@startup-hub.in
-  it.helpdesk@example.com
-  j.rao99@gmail.com
-  priya.sharma@example.com
-  rahul.mehta@example.org
-  sneha_d@yahoo.co.in
-  support@codealpha.tech
-
-Saved to .../sample_data/emails_found.txt
+Found 8 unique address(es)
+#  Email
+-  ------------------------
+1  accounts@codealpha.tech
+2  info@startup-hub.in
+...
+OK  Saved to sample_data/emails_found.txt
 ```
 
 ```
-$ python3 move_jpgs.py /tmp/photo_test
-  moved a.jpg
-  moved b.JPG
-  moved c.jpeg
-
-Moved 3 files to /tmp/photo_test/jpgs_only
+Would move 2 file(s)
+File         Size   Saved as
+-----------  -----  -----------
+HOLIDAY.JPG  512 B  HOLIDAY.JPG
+holiday.jpg  2.0 KB holiday.jpg
+Dry run: nothing was moved. Destination would be /tmp/pics/jpgs_only
 ```
 
+## Decisions worth explaining
+
+**Subcommands instead of three loose scripts.** The PDF describes three ideas;
+three scripts called `script1.py`, `script2.py`, `script3.py` is what most
+submissions look like. One `automation` command with `jpgs`/`emails`/`titles`
+shares the output layer and argument handling, and is what a real tool feels
+like.
+
+**Why not `requests`.** The PDF lists it, but it isn't in the standard library
+and I didn't want an `ImportError` on a machine where nothing has been
+installed. `urllib.request` does the same job here — the only thing lost is a
+little convenience.
+
+**Dry-run is not a gimmick.** `shutil.move` onto an existing path silently
+replaces it on most systems. The planner resolves names up front instead, which
+is the whole reason this can't lose your photos.
+
+**robots.txt is respected by default**, with `--no-robots` available for sites
+you own. Scraping etiquette isn't optional just because it's a small script.
+
+## Tests
+
+54 tests in `tests/test_automation.py`:
+
+```bash
+cd "Python Programming"
+python3 -m pytest tests/test_automation.py -v
 ```
-$ python3 scrape_title.py https://example.com
-Fetching https://example.com ...
 
-Title: Example Domain
-Saved to page_titles.txt
-```
+They use real temporary folders and stub HTTP rather than mocking the file
+system, so the file tests exercise actual `shutil` behaviour: collision
+renaming, same-run duplicates, dry-run leaving originals in place, idempotent
+second runs, empty folders. On the web side they cover title parsing (entities,
+case, missing tags), retry-then-succeed, give-up-after-retries, no-retry-on-404,
+backoff timings, robots denial, cache hits and encoding edge cases.
 
-## How each one works
+## Known limitations
 
-**move_jpgs.py** builds a list of matching filenames with `os.listdir()`, then
-calls `shutil.move()` on each. The extension check uses `f.lower()` so `.JPG`
-from a phone camera gets picked up too. If a file with the same name is already
-in the destination, it becomes `name_1.jpg` instead of overwriting the original.
-
-**extract_emails.py** is mostly one regex:
-
-```python
-EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-```
-
-Then `set()` removes duplicates and `sorted()` makes the output the same every
-run. I lowercase the addresses and strip trailing dots, because a sentence
-ending in an email was leaving a `.` stuck to the end of it.
-
-**scrape_title.py** fetches the page, runs a regex for the title tag, then
-tidies it up — collapses the whitespace, and runs `html.unescape()` so
-`&amp;` becomes `&`. It sends a browser-like `User-Agent` because a few sites
-reject requests that don't have one, and it catches the network errors
-(`URLError`, `HTTPError`) so a bad link prints a message instead of a traceback.
-
-## What I learned
-
-- `os.path` beats gluing strings with `/` every time — it works on Windows too.
-- A regex doesn't have to be perfect. The email one is deliberately simple and
-  it caught every address in my sample file.
-- Scripts that take an optional argument are much nicer to use than ones that
-  demand one. Reading `sys.argv` with a fallback prompt took about four lines.
-- Things fail. Folders don't exist, links are dead, the wifi drops. Handling
-  that is half of what "automation" actually means.
+- The email regex targets normal addresses. Weird-but-legal ones using quoted
+  local parts (`"john doe"@example.com`) are out of scope.
+- `titles` reads the raw HTML. On a JavaScript-rendered page the `<title>` may
+  be missing — that's reported as an error, not guessed at.
+- The robots.txt check caches one parser per host for the length of the run.

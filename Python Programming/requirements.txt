@@ -1,0 +1,6 @@
+# No third-party packages are required - every task runs on the standard
+# library alone.
+
+# Optional, but recommended: nicer tables, colours and panels on the CLI.
+# The code detects whether it is installed and falls back to plain text.
+rich>=13.0
