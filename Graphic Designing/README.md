@@ -1,0 +1,10 @@
+# Graphic Designing
+
+Tasks from **Graphic Designing Tasks & Instructions — CodeAlpha M1.pdf**.
+
+| # | Task |
+| --- | --- |
+| 1 | [LOGO REDESIGN](Task%201%20-%20LOGO%20REDESIGN/README.md) |
+| 2 | [USER INTERFACE DESIGN](Task%202%20-%20USER%20INTERFACE%20DESIGN/README.md) |
+| 3 | [TYPOGRAPHY PRACTICE](Task%203%20-%20TYPOGRAPHY%20PRACTICE/README.md) |
+| 4 | [STORYBOARDING DESIGN](Task%204%20-%20STORYBOARDING%20DESIGN/README.md) |
