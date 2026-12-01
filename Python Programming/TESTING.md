@@ -76,8 +76,9 @@ Real defects, not hypothetical ones:
 
 ## What is *not* tested, honestly
 
-- **Live API calls.** This environment only allows GitHub and PyPI, so Stooq,
-  Frankfurter, dictionaryapi.dev and Gemini were never contacted for real. The
+- **Live API calls.** My development machine only had GitHub and PyPI
+  reachable, so Stooq, Frankfurter, dictionaryapi.dev and Gemini were never
+  contacted for real. The
   response *parsing* and every failure path are tested with injected
   transports; the live round-trip needs one manual run on your own machine.
 - **Rendering.** Tests assert content, not colours or table widths. With
