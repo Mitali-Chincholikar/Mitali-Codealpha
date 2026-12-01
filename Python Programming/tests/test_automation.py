@@ -1,5 +1,6 @@
 """Tests for the automation scripts: file moves, email extraction, fetching."""
 
+import json
 import urllib.error
 
 import pytest
@@ -349,12 +350,61 @@ def test_cli_emails_missing_file(capsys):
     assert main(["emails", "/nope/missing.txt"]) == 2
 
 
-def test_cli_titles_cannot_fetch_offline(tmp_path, capsys):
-    # No network in CI: every attempt must fail cleanly, not raise.
-    code = main(["titles", "https://example.com", "--no-robots",
-                 "--retries", "1", "--timeout", "1",
-                 "-o", str(tmp_path / "t.txt")])
+def test_cli_titles_reports_total_failure(tmp_path, capsys, monkeypatch):
+    """Every fetch failing must exit 1 with a message, not raise.
+
+    The client is stubbed rather than pointing at a real site: asserting
+    "this fails because there's no network" made the test depend on the
+    machine it ran on - which is exactly how it broke in CI the first time.
+    """
+    class AlwaysFails:
+        def __init__(self, **kwargs):
+            pass
+
+        def titles(self, urls, use_cache=True):
+            return [TitleResult(u, error="simulated network failure") for u in urls]
+
+    monkeypatch.setattr("codealpha.automation.cli.TitleClient", AlwaysFails)
+
+    code = main(["titles", "https://example.com", "-o", str(tmp_path / "t.txt")])
     assert code == 1
+    assert not (tmp_path / "t.txt").exists()
+
+
+def test_cli_titles_saves_results(tmp_path, capsys, monkeypatch):
+    """The success path, also without touching the network."""
+    class AlwaysWorks:
+        def __init__(self, **kwargs):
+            pass
+
+        def titles(self, urls, use_cache=True):
+            return [TitleResult(u, title="Title for " + u) for u in urls]
+
+    monkeypatch.setattr("codealpha.automation.cli.TitleClient", AlwaysWorks)
+
+    out = tmp_path / "titles.txt"
+    code = main(["titles", "https://a.test", "https://b.test", "-o", str(out)])
+
+    assert code == 0
+    saved = out.read_text()
+    assert "Title for https://a.test" in saved
+    assert "Title for https://b.test" in saved
+
+
+def test_cli_titles_json_output(tmp_path, capsys, monkeypatch):
+    class AlwaysWorks:
+        def __init__(self, **kwargs):
+            pass
+
+        def titles(self, urls, use_cache=True):
+            return [TitleResult(u, title="T") for u in urls]
+
+    monkeypatch.setattr("codealpha.automation.cli.TitleClient", AlwaysWorks)
+
+    out = tmp_path / "titles.json"
+    assert main(["titles", "https://a.test", "-o", str(out), "--json"]) == 0
+    payload = json.loads(out.read_text())
+    assert payload[0]["url"] == "https://a.test"
 
 
 def test_cli_no_command_prints_help(capsys):

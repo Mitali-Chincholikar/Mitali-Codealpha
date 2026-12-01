@@ -68,6 +68,11 @@ Real defects, not hypothetical ones:
 4. **UTF-16 guess** — the encoding fallback silently mangled Latin-1 files
 5. **`bye` ignored** — 3-letter patterns were skipped, so "ok thanks, bye" answered "thanks"
 6. **Float noise** — `0.1 + 0.2` was displayed as `0.30000000000000004`
+7. **A test that only passed on my machine** — one case asserted "fetching
+   fails", which was true here (no internet) and false on GitHub Actions
+   (internet). It passed locally and failed in CI. Fixed by stubbing the
+   client instead of relying on the absence of a network — a test must not
+   depend on where it runs.
 
 ## What is *not* tested, honestly
 
@@ -81,11 +86,15 @@ Real defects, not hypothetical ones:
   a real terminal.
 - **Platform differences.** Windows path separators and terminal encodings
   aren't covered; CI runs on Ubuntu only.
+- **Real network conditions** — timeouts, captive portals, slow DNS. Those are
+  simulated with stubs, not reproduced.
 
 ## Continuous integration
 
 `.github/workflows/tests.yml` runs this suite on every push, against Python
-3.8, 3.10 and 3.12, and then checks that all four entry points start up. The
+3.10, 3.12 and 3.13, and then checks that all four entry points start up.
+(3.8 was removed from the matrix: it is end-of-life, and GitHub's current
+runner image no longer ships it - the job failed to even set up Python.) The
 result appears under the **Actions** tab of the repository — that's the
 quickest way to confirm the project is healthy without running anything
 locally.

@@ -48,7 +48,7 @@ Each folder still runs on its own with `python3 main.py`.
 
 ## Requirements
 
-- **Python 3.8+**
+- **Python 3.8+** — written to run on 3.8, exercised by CI on 3.10, 3.12 and 3.13
 - **Nothing else.** Every task runs on the standard library.
 - Optional: `pip install -r requirements.txt` for `rich` (nicer tables and
   colour — detected automatically, plain text without it)
